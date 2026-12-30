@@ -54,6 +54,21 @@ jobs:
           p.write_text(s)
           PY
 
+      - name: Fix Android TextView singleLine calls
+        working-directory: DayFlow
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/dayflow/app/MainActivity.kt")
+          s = p.read_text()
+          count = s.count("singleLine = true")
+          if count != 3:
+              raise SystemExit(f"Expected 3 singleLine assignments, found {count}")
+          s = s.replace("singleLine = true", "setSingleLine(true)")
+          p.write_text(s)
+          print(f"Patched {count} singleLine calls")
+          PY
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
