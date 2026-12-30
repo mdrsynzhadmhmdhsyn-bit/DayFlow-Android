@@ -23,6 +23,14 @@ jobs:
       - name: Extract source archive
         run: unzip -q DayFlow-Android-Source-v1.3.zip
 
+      - name: Inspect Kotlin compile errors
+        working-directory: DayFlow
+        run: |
+          echo '--- MainActivity.kt relevant lines ---'
+          sed -n '70,90p;215,235p;248,268p' app/src/main/java/com/dayflow/app/MainActivity.kt
+          echo '--- all singleLine occurrences ---'
+          grep -n -C 2 'singleLine' app/src/main/java/com/dayflow/app/MainActivity.kt || true
+
       - name: Align Java and Kotlin JVM targets
         working-directory: DayFlow
         run: |
