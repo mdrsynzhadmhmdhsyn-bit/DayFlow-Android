@@ -6,6 +6,7 @@ on:
     paths:
       - 'DayFlow-Android-Source-v1.3.zip'
       - '.github/workflows/build-apk.yml'
+      - '.github/mesbah-patch.b64'
 
 jobs:
   build:
@@ -22,6 +23,12 @@ jobs:
 
       - name: Extract source archive
         run: unzip -q DayFlow-Android-Source-v1.3.zip
+
+      - name: Apply Mesbah redesign patch
+        run: |
+          base64 -d .github/mesbah-patch.b64 | tar -xz -C /tmp
+          cp -R /tmp/src/. DayFlow/app/src/
+          cp /tmp/app-build.gradle DayFlow/app/build.gradle
 
       - name: Package source for review
         run: |
