@@ -30,6 +30,65 @@ jobs:
           cp -R /tmp/src/. DayFlow/app/src/
           cp /tmp/app-build.gradle DayFlow/app/build.gradle
 
+      - name: Apply complete Mesbah UI and team-field pass
+        working-directory: DayFlow
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          main = Path("app/src/main/java/com/dayflow/app/MainActivity.kt")
+          s = main.read_text()
+          replacements = [
+            ('private var darkMode = false', 'private var darkMode = true'),
+            ('private var paletteIndex = 0', 'private var paletteIndex = 2'),
+            ('prefs.getBoolean("dark", false)', 'prefs.getBoolean("dark", true)'),
+            ('prefs.getInt("palette", 0)', 'prefs.getInt("palette", 2)'),
+            ('LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(16), dp(20), dp(12)); setBackgroundColor(background) }',
+             'LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(12), dp(18), dp(12)); setBackgroundColor(background) }'),
+            ('val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }',
+             'val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12)); background = rounded(surface, 24); elevation = dp(3).toFloat() }'),
+            ('brand.addView(text("مِصباح", 17f, accent, true))\n        brand.addView(text("روزت رو هوشمندانه بچین", 20f, foreground, true))',
+             'brand.addView(text("مِصباح", 15f, accent, true))\n        brand.addView(text("روزت رو روشن‌تر برنامه‌ریزی کن", 18f, foreground, true))'),
+            ('val plus = Button(this).apply { text = "+ کار جدید"; textSize = 13f; setTextColor(Color.WHITE); background = rounded(accent, 18); setOnClickListener { addTask() } }',
+             'val plus = TextView(this).apply { text = "＋  کار جدید"; gravity = Gravity.CENTER; textSize = 13f; setTypeface(typeface, Typeface.BOLD); setTextColor(Color.WHITE); setPadding(dp(14), dp(12), dp(14), dp(12)); background = rounded(accent, 18); setOnClickListener { addTask() } }'),
+            ('LinearLayout.LayoutParams(-1, dp(58))', 'LinearLayout.LayoutParams(-1, dp(142))'),
+            ('val title = text(task.title, 15f, if (task.done) 0xFF918D96.toInt() else 0xFF28252E.toInt(), true)',
+             'val title = text(task.title, 15f, if (task.done) 0xFF918D96.toInt() else foreground, true)'),
+            ('line.addView(title, LinearLayout.LayoutParams(0, -2, 1f))',
+             'line.addView(title, LinearLayout.LayoutParams(0, -2, 1f))\n        if (task.team.isNotBlank()) card.addView(text("تیم: ${task.team}", 11f, accent, true).apply { setPadding(dp(42), dp(3), 0, dp(2)) })'),
+            ('val note = EditText(this).apply { hint = "توضیحات یا یادداشت (اختیاری)"; textSize = 13f; setText(existing?.note.orEmpty()) }',
+             'val note = EditText(this).apply { hint = "توضیحات یا یادداشت (اختیاری)"; textSize = 13f; setText(existing?.note.orEmpty()) }\n        val team = EditText(this).apply { hint = "تیم (اختیاری)"; textSize = 13f; setSingleLine(true); setText(existing?.team.orEmpty()) }'),
+            ('box.addView(title); box.addView(note); box.addView(text("دسته‌بندی", 12f, muted));',
+             'box.addView(title); box.addView(note); box.addView(team); box.addView(text("دسته‌بندی", 12f, muted));'),
+            ('val id = if (existing == null) store.add(t, memo, category, dueMillis(), level) else existing.id.also { store.update(it, t, memo, category, dueMillis(), level); Reminder.cancel(this, it) }',
+             'val teamName = team.text.toString().trim()\n                val id = if (existing == null) store.add(t, memo, category, dueMillis(), level, teamName) else existing.id.also { store.update(it, t, memo, category, dueMillis(), level, teamName); Reminder.cancel(this, it) }')
+          ]
+          for old, new in replacements:
+              if old not in s:
+                  raise SystemExit("MainActivity patch anchor missing: " + old[:90])
+              s = s.replace(old, new, 1)
+          s = s.replace('val centers=arrayOf(floatArrayOf(.78f,.45f),floatArrayOf(.88f,.68f),floatArrayOf(.67f,.72f),floatArrayOf(.56f,.42f))',
+                        'val centers=arrayOf(floatArrayOf(.78f,.32f),floatArrayOf(.88f,.55f),floatArrayOf(.68f,.68f),floatArrayOf(.55f,.36f),floatArrayOf(.42f,.62f),floatArrayOf(.31f,.35f),floatArrayOf(.93f,.22f))')
+          s = s.replace('canvas.drawOval(p[0]*w-5f,p[1]*h-13f+sway,p[0]*w+5f,p[1]*h+13f+sway,paint)',
+                        'canvas.drawOval(p[0]*w-7f,p[1]*h-19f+sway,p[0]*w+7f,p[1]*h+19f+sway,paint)')
+          s = s.replace('paint.strokeWidth=1.4f', 'paint.strokeWidth=2.2f')
+          main.write_text(s)
+          store = Path("app/src/main/java/com/dayflow/app/TaskStore.kt")
+          t = store.read_text()
+          t = t.replace('data class Task(val id: Long, val title: String, val note: String, val category: String, val dueAt: Long, val done: Boolean, val priority: Int = 1)',
+                        'data class Task(val id: Long, val title: String, val note: String, val category: String, val dueAt: Long, val done: Boolean, val priority: Int = 1, val team: String = "")')
+          t = t.replace('SQLiteOpenHelper(context, "dayflow.db", null, 3)', 'SQLiteOpenHelper(context, "dayflow.db", null, 4)')
+          t = t.replace('priority INTEGER NOT NULL DEFAULT 1)', "priority INTEGER NOT NULL DEFAULT 1, team TEXT NOT NULL DEFAULT '')")
+          t = t.replace('if (oldVersion < 3) createChecklistTable(db)', 'if (oldVersion < 3) createChecklistTable(db)\n        if (oldVersion < 4) db.execSQL("ALTER TABLE tasks ADD COLUMN team TEXT NOT NULL DEFAULT \'\'")')
+          t = t.replace('fun add(title: String, note: String, category: String, dueAt: Long, priority: Int = 1): Long {\n        val v = ContentValues().apply { put("title", title); put("note", note); put("category", category); put("due_at", dueAt); put("done", 0); put("priority", priority) }',
+                        'fun add(title: String, note: String, category: String, dueAt: Long, priority: Int = 1, team: String = ""): Long {\n        val v = ContentValues().apply { put("title", title); put("note", note); put("category", category); put("due_at", dueAt); put("done", 0); put("priority", priority); put("team", team) }')
+          t = t.replace('SELECT id,title,note,category,due_at,done,priority FROM tasks', 'SELECT id,title,note,category,due_at,done,priority,team FROM tasks')
+          t = t.replace('c.getInt(5) == 1, c.getInt(6))', 'c.getInt(5) == 1, c.getInt(6), c.getString(7) ?: "")')
+          t = t.replace('fun update(id: Long, title: String, note: String, category: String, dueAt: Long, priority: Int) {\n        val values = ContentValues().apply { put("title", title); put("note", note); put("category", category); put("due_at", dueAt); put("priority", priority) }',
+                        'fun update(id: Long, title: String, note: String, category: String, dueAt: Long, priority: Int, team: String = "") {\n        val values = ContentValues().apply { put("title", title); put("note", note); put("category", category); put("due_at", dueAt); put("priority", priority); put("team", team) }')
+          if 'team TEXT NOT NULL' not in t or 'team: String = ""' not in t:
+              raise SystemExit("TaskStore team migration failed")
+          store.write_text(t)
+          PY
       - name: Package source for review
         run: |
           mkdir -p /tmp/dayflow-source
