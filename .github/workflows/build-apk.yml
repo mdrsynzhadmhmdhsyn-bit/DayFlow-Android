@@ -163,6 +163,73 @@ jobs:
           print(f"Patched {count} singleLine calls")
           PY
 
+      - name: Apply neon-glass interface and interactive bottom navigation
+        working-directory: DayFlow
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/dayflow/app/MainActivity.kt")
+          s = p.read_text()
+          pairs = [
+          ('private val background get() = if (darkMode) 0xFF0B1420.toInt() else palettes[paletteIndex][2]', 'private val background get() = if (darkMode) 0xFF10091F.toInt() else palettes[paletteIndex][2]'),
+          ('private val foreground get() = if (darkMode) 0xFFF4F0FA.toInt() else 0xFF202832.toInt()', 'private val foreground get() = if (darkMode) 0xFFF8F1FF.toInt() else 0xFF202832.toInt()'),
+          ('private val muted get() = if (darkMode) 0xFFB5B0C5.toInt() else 0xFF77818A.toInt()', 'private val muted get() = if (darkMode) 0xFFC5B5DA.toInt() else 0xFF77818A.toInt()'),
+          ('private val accent get() = palettes[paletteIndex][1]', 'private val accent get() = if (darkMode && paletteIndex == 2) 0xFFFF2F88.toInt() else palettes[paletteIndex][1]'),
+          ('private fun rounded(color: Int, radius: Int = 22): GradientDrawable = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }', 'private fun rounded(color: Int, radius: Int = 22): GradientDrawable = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat(); setStroke(dp(1), if (darkMode) 0x554F2A78 else 0x18000000) }'),
+          ('val summary = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(16), dp(16), dp(16), dp(16)); background = rounded(if (darkMode) palettes[paletteIndex][3] else palettes[paletteIndex][2], 24) }', 'val summary = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(18), dp(18), dp(18), dp(18)); background = GradientDrawable(GradientDrawable.Orientation.TL_BR, if (darkMode) intArrayOf(0xFF35105A.toInt(), 0xFF21123F.toInt(), 0xFF17102F.toInt()) else intArrayOf(palettes[paletteIndex][2], palettes[paletteIndex][2])).apply { cornerRadius = dp(25).toFloat(); setStroke(dp(1), 0x665C2A85) }; elevation = dp(5).toFloat() }'),
+          ('val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12)); background = rounded(surface, 18) }', 'val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(15), dp(16), dp(15)); background = rounded(surface, 22); elevation = dp(3).toFloat() }'),
+          ('val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(13), dp(14), dp(13)); background = rounded(surface, 23); elevation = dp(2).toFloat() }', 'val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(15), dp(15), dp(15), dp(15)); background = rounded(surface, 25).also { it.setStroke(dp(1), if (darkMode) 0x665B2A83 else 0x22000000) }; elevation = dp(4).toFloat() }')]
+          for a,b in pairs:
+              if a not in s: raise SystemExit("Missing style anchor: "+a[:80])
+              s=s.replace(a,b,1)
+          anchor='        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))'
+          s=s.replace(anchor,anchor+'\n        root.addView(buildBottomNavigation(scroll), LinearLayout.LayoutParams(-1, dp(72)))',1)
+          method=r'''
+              private fun buildBottomNavigation(scroll: ScrollView): View {
+                  val bar = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+                      setPadding(dp(7), dp(7), dp(7), dp(7))
+                      background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF211338.toInt(), 0xFF160D29.toInt())).apply {
+                          cornerRadius = dp(27).toFloat(); setStroke(dp(1), 0x664A2871)
+                      }
+                      elevation = dp(8).toFloat()
+                  }
+                  fun item(icon: String, label: String, active: Boolean = false, action: () -> Unit): TextView =
+                      TextView(this).apply {
+                          text = icon + "\n" + label; gravity = Gravity.CENTER; textSize = 10f
+                          setTextColor(if (active) 0xFFFF4C9A.toInt() else 0xFFD6C7ED.toInt())
+                          setPadding(dp(2), dp(5), dp(2), dp(5))
+                          background = if (active) GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF8D145B.toInt(), 0xFF4B176F.toInt())).apply {
+                              cornerRadius = dp(20).toFloat(); setStroke(dp(1), 0xFFFF4B9A.toInt())
+                          } else rounded(0x00221133, 18)
+                          setOnClickListener { action() }
+                      }
+                  bar.addView(item("⚙", "تنظیمات") { showThemePicker() }, LinearLayout.LayoutParams(0, -1, 1f))
+                  bar.addView(item("▥", "آمار") { scroll.post { scroll.smoothScrollTo(0, scroll.getChildAt(0).height) } }, LinearLayout.LayoutParams(0, -1, 1f))
+                  val add = TextView(this).apply {
+                      text = "✓"; gravity = Gravity.CENTER; textSize = 27f; setTextColor(Color.WHITE)
+                      background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFFFF4B91.toInt(), 0xFFB31268.toInt())).apply {
+                          shape = GradientDrawable.OVAL; setStroke(dp(2), 0xFFFF8ABC.toInt())
+                      }
+                      elevation = dp(8).toFloat(); setOnClickListener { addTask() }
+                  }
+                  bar.addView(add, LinearLayout.LayoutParams(dp(58), dp(58)).apply { setMargins(dp(4), -dp(15), dp(4), 0) })
+                  bar.addView(item("♧", "اعلان‌ها") {
+                      val upcoming = store.all().filter { !it.done }.sortedBy { it.dueAt }
+                      val lines = if (upcoming.isEmpty()) "اعلان برنامه‌ریزی‌شده‌ای وجود ندارد." else upcoming.take(12).joinToString("\n") { "• " + it.title + " · " + SimpleDateFormat("HH:mm", Locale("fa")).format(Date(it.dueAt)) }
+                      android.app.AlertDialog.Builder(this).setTitle("یادآورها").setMessage(lines).setPositiveButton("بستن", null).show()
+                  }, LinearLayout.LayoutParams(0, -1, 1f))
+                  bar.addView(item("⌂", "خانه", true) { scroll.smoothScrollTo(0, 0) }, LinearLayout.LayoutParams(0, -1, 1f))
+                  return bar
+              }
+
+          '''
+          anchor='    private fun dayStart(time: Long): Long = Calendar.getInstance().apply {'
+          if anchor not in s: raise SystemExit("Missing navigation method anchor")
+          s=s.replace(anchor,method+anchor,1)
+          p.write_text(s)
+          PY
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
