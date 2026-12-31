@@ -23,6 +23,21 @@ jobs:
       - name: Extract source archive
         run: unzip -q DayFlow-Android-Source-v1.3.zip
 
+      - name: Package source for review
+        run: |
+          mkdir -p /tmp/dayflow-source
+          cp -R DayFlow/app/src /tmp/dayflow-source/src
+          cp DayFlow/app/build.gradle /tmp/dayflow-source/app-build.gradle
+          cp DayFlow/build.gradle /tmp/dayflow-source/root-build.gradle 2>/dev/null || true
+          cd /tmp && zip -qr dayflow-source-review.zip dayflow-source
+
+      - name: Upload source review
+        uses: actions/upload-artifact@v4
+        with:
+          name: DayFlow-source-review
+          path: /tmp/dayflow-source-review.zip
+          if-no-files-found: error
+
       - name: Inspect Kotlin compile errors
         working-directory: DayFlow
         run: |
