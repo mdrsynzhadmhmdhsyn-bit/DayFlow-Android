@@ -53,6 +53,19 @@ jobs:
           echo '--- all singleLine occurrences ---'
           grep -n -C 2 'singleLine' app/src/main/java/com/dayflow/app/MainActivity.kt || true
 
+      - name: Fix Activity background property shadowing
+        working-directory: DayFlow
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/dayflow/app/MainActivity.kt")
+          s = p.read_text()
+          old = "setBackgroundColor(background)"
+          if s.count(old) != 1:
+              raise SystemExit(f"Expected exactly one shadowed background call, found {s.count(old)}")
+          p.write_text(s.replace(old, "setBackgroundColor(this@MainActivity.background)", 1))
+          PY
+
       - name: Align Java and Kotlin JVM targets
         working-directory: DayFlow
         run: |
