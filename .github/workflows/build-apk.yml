@@ -119,3 +119,5 @@ jobs:
           name: DayFlow-debug-apk
           path: DayFlow/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+# Build trigger: Mesbah redesign APK validation
